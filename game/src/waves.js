@@ -1,0 +1,63 @@
+import { createSentinel } from './sentinels.js';
+
+export const gates = [
+  { x: 218, y: 105, axis: 'h', dx: 0, dy: 1 },
+  { x: 480, y: 105, axis: 'h', dx: 0, dy: 1 },
+  { x: 740, y: 105, axis: 'h', dx: 0, dy: 1 },
+  { x: 916, y: 218, axis: 'v', dx: -1, dy: 0 },
+  { x: 916, y: 424, axis: 'v', dx: -1, dy: 0 },
+  { x: 740, y: 546, axis: 'h', dx: 0, dy: -1 },
+  { x: 480, y: 546, axis: 'h', dx: 0, dy: -1 },
+  { x: 218, y: 546, axis: 'h', dx: 0, dy: -1 },
+  { x: 44, y: 424, axis: 'v', dx: 1, dy: 0 },
+  { x: 44, y: 218, axis: 'v', dx: 1, dy: 0 },
+];
+
+const bannerTexts = {
+  1: 'CHASERS INBOUND', 2: 'ORBITERS ONLINE', 3: 'SPLITTERS DEPLOYED',
+  4: 'GATE TURRETS ACTIVE', 5: 'OVERDRIVE — FASTER SENTINELS',
+};
+
+export function startWave(game) {
+  game.wave++;
+  game.waveTime = 0;
+  game.breather = null;
+  game.banner = 1.85;
+  game.bannerText = bannerTexts[game.wave] ?? 'DUAL-GATE SURGE';
+  const count = Math.min(4 + game.wave * 2, 34);
+  const group = Math.min(2 + Math.floor((game.wave - 1) / 2), 6);
+  // Readable escalation: each early wave introduces exactly one new type.
+  const mix = ['chaser'];
+  if (game.wave >= 2) mix.push('orbiter', 'chaser');
+  if (game.wave >= 3) mix.push('splitter');
+  if (game.wave >= 4) mix.push('turret');
+  if (game.wave >= 5) mix.push('orbiter', 'splitter');
+  const offset = Math.floor(game.random() * gates.length);
+  game.schedule = Array.from({ length: count }, (_, index) => ({
+    kind: mix[index % mix.length],
+    gate: (offset + index * 3 + Math.floor(index / 10)) % gates.length,
+    at: 1.15 + Math.floor(index / group) * Math.max(.76, 1.65 - .09 * game.wave) + (index % group) * .11,
+  }));
+}
+
+export function updateWaves(game, dt, onWave) {
+  game.waveTime += dt;
+  game.banner = Math.max(0, game.banner - dt);
+  while (game.schedule.length && game.schedule[0].at <= game.waveTime) {
+    const { gate, kind } = game.schedule.shift();
+    const { x, y, dx, dy } = gates[gate];
+    const spawned = createSentinel(kind, x + dx * 29, y + dy * 29, game.random);
+    spawned.grace = .25;
+    game.enemies.push(spawned);
+  }
+  if (game.schedule.length || game.enemies.length) return;
+  if (game.breather === null) {
+    game.breather = 2.5;
+    game.bolts.length = 0;
+  }
+  game.breather -= dt;
+  if (game.breather <= 0) {
+    startWave(game);
+    onWave();
+  }
+}

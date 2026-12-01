@@ -1,0 +1,46 @@
+const sounds = {
+  shoot: ['triangle', 660, 220, .075, .038],
+  explosion: ['sawtooth', 125, 38, .18, .046],
+  pickup: ['sine', 490, 1250, .19, .12],
+  dash: ['triangle', 110, 610, .16, .11],
+  hit: ['sawtooth', 190, 32, .44, .12],
+  nearmiss: ['sine', 880, 1560, .13, .07],
+};
+
+let context;
+export function unlockAudio() {
+  try {
+    context ??= new AudioContext();
+    if (context.state === 'suspended') context.resume().catch(() => {});
+  } catch {
+    // Audio is optional when the browser cannot provide an output context.
+  }
+}
+
+function tone(waveform, from, to, duration, volume, delay = 0) {
+  if (context?.state !== 'running') return;
+  const start = context.currentTime + delay;
+  const oscillator = context.createOscillator();
+  const gain = context.createGain();
+  oscillator.type = waveform;
+  oscillator.frequency.setValueAtTime(from, start);
+  oscillator.frequency.exponentialRampToValueAtTime(to, start + duration);
+  gain.gain.setValueAtTime(volume, start);
+  gain.gain.exponentialRampToValueAtTime(.001, start + duration);
+  oscillator.connect(gain).connect(context.destination);
+  oscillator.start(start);
+  oscillator.stop(start + duration);
+}
+
+export function sound(name) {
+  if (name === 'wave') {
+    tone('triangle', 330, 440, .17, .09);
+    tone('triangle', 550, 660, .23, .1, .11);
+  } else if (name === 'gameover') {
+    tone('sawtooth', 392, 196, .34, .08);
+    tone('sawtooth', 262, 131, .44, .08, .16);
+    tone('triangle', 131, 65, .55, .09, .3);
+  } else if (sounds[name]) {
+    tone(...sounds[name]);
+  }
+}
