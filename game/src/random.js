@@ -1,3 +1,6 @@
+// mulberry32: a tiny deterministic PRNG. Gameplay randomness and effect
+// randomness run on separate streams (see main.js) so particle effects can
+// never perturb the gameplay sequence of a seeded run.
 export function mulberry32(seed) {
   let state = seed >>> 0;
   return () => {

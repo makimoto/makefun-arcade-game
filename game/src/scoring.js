@@ -1,9 +1,16 @@
+// Scoring economy. Kills pay base points x combo; dash kills and quick
+// follow-up kills chain the combo and pay bonuses. Every kill drops a core
+// that ripens 50 -> 100 -> 200 -> 400 over 9 seconds and destabilises at
+// 15 s, so the richest line is also the most exposed one. Near misses pay
+// 75 x combo. Owns the particle bursts and floating score text as well,
+// since both exist purely to make scoring readable.
 import { sound } from './audio.js';
 
-const coreValues = [50, 100, 200, 400];
-const ripenEvery = 3;
+const CORE_VALUES = [50, 100, 200, 400];
+const RIPEN_EVERY = 3;
+const CORE_LIFETIME = 15;
 export const comboWindow = 3.6;
-export const coreTier = core => Math.min(3, Math.floor(core.age / ripenEvery));
+export const coreTier = core => Math.min(3, Math.floor(core.age / RIPEN_EVERY));
 export const paddedScore = score => String(score).padStart(6, '0');
 
 export function floatText(game, x, y, text, color, size = 18, life = 1.05) {
@@ -40,7 +47,7 @@ export function rewardNearMiss(game, x, y) {
 }
 
 export function collectCore(game, core) {
-  const points = coreValues[coreTier(core)] * game.combo;
+  const points = CORE_VALUES[coreTier(core)] * game.combo;
   game.score += points;
   if (game.combo > 1) game.comboTime = comboWindow;
   floatText(game, core.x, core.y - 13, `+${points}`, '#ffd267', 18);
@@ -52,9 +59,9 @@ export function updateScoring(game, dt) {
   game.comboTime = Math.max(0, game.comboTime - dt);
   if (!game.comboTime) game.combo = 1;
   for (const core of game.cores) core.age += dt;
-  // Cores destabilise after 15s: ripen them for greed, then dive in or lose
-  // them. Without expiry the optimal line would be risk-free harvesting.
-  game.cores = game.cores.filter(core => core.age < 15);
+  // Expiry is what makes ripening a decision instead of a savings account:
+  // wait for 400 and the core may vanish, or kill you on the way in.
+  game.cores = game.cores.filter(core => core.age < CORE_LIFETIME);
   for (const floater of game.floaters) {
     floater.life -= dt;
     floater.y -= dt * 29;

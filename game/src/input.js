@@ -1,4 +1,8 @@
-const watched = new Set([
+// Keyboard and pointer input. Exposes a plain state object: pointer position
+// in canvas coordinates, a firing flag, a latched dash flag (consumed by the
+// player update), and a movement() reader over the held-key set. Start /
+// pause / restart decisions are delegated to the callbacks from main.js.
+const WATCHED = new Set([
   'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight',
   'Space', 'ShiftLeft', 'ShiftRight', 'Enter', 'KeyP', 'Escape',
 ]);
@@ -20,7 +24,7 @@ export function bindInput(canvas, { key, click, gesture, blur }) {
     input.y = (event.clientY - bounds.top) * canvas.height / bounds.height;
   };
   window.addEventListener('keydown', event => {
-    if (!watched.has(event.code)) return;
+    if (!WATCHED.has(event.code)) return;
     event.preventDefault();
     held.add(event.code);
     if (event.repeat) return;

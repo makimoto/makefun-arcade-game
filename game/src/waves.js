@@ -1,3 +1,8 @@
+// Wave scheduling: ten spawn gates around the arena frame, a per-wave spawn
+// schedule, and the escalation table. Escalation is deliberately readable —
+// each of the first four waves introduces exactly one new sentinel kind, and
+// the banner subtitle names the change, so a player (or a screenshot reader)
+// can tell what just got harder.
 import { createSentinel } from './sentinels.js';
 
 export const gates = [
@@ -13,25 +18,29 @@ export const gates = [
   { x: 44, y: 218, axis: 'v', dx: 1, dy: 0 },
 ];
 
-const bannerTexts = {
+const BANNER_TEXTS = {
   1: 'CHASERS INBOUND', 2: 'ORBITERS ONLINE', 3: 'SPLITTERS DEPLOYED',
   4: 'GATE TURRETS ACTIVE', 5: 'OVERDRIVE — FASTER SENTINELS',
 };
+
+function mixFor(wave) {
+  const mix = ['chaser'];
+  if (wave >= 2) mix.push('orbiter', 'chaser');
+  if (wave >= 3) mix.push('splitter');
+  if (wave >= 4) mix.push('turret');
+  if (wave >= 5) mix.push('orbiter', 'splitter');
+  return mix;
+}
 
 export function startWave(game) {
   game.wave++;
   game.waveTime = 0;
   game.breather = null;
   game.banner = 1.85;
-  game.bannerText = bannerTexts[game.wave] ?? 'DUAL-GATE SURGE';
+  game.bannerText = BANNER_TEXTS[game.wave] ?? 'DUAL-GATE SURGE';
   const count = Math.min(4 + game.wave * 2, 34);
   const group = Math.min(2 + Math.floor((game.wave - 1) / 2), 6);
-  // Readable escalation: each early wave introduces exactly one new type.
-  const mix = ['chaser'];
-  if (game.wave >= 2) mix.push('orbiter', 'chaser');
-  if (game.wave >= 3) mix.push('splitter');
-  if (game.wave >= 4) mix.push('turret');
-  if (game.wave >= 5) mix.push('orbiter', 'splitter');
+  const mix = mixFor(game.wave);
   const offset = Math.floor(game.random() * gates.length);
   game.schedule = Array.from({ length: count }, (_, index) => ({
     kind: mix[index % mix.length],
@@ -47,6 +56,7 @@ export function updateWaves(game, dt, onWave) {
     const { gate, kind } = game.schedule.shift();
     const { x, y, dx, dy } = gates[gate];
     const spawned = createSentinel(kind, x + dx * 29, y + dy * 29, game.random);
+    // Gate spawns are non-lethal for a quarter second while they materialise.
     spawned.grace = .25;
     game.enemies.push(spawned);
   }

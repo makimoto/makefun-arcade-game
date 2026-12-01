@@ -1,3 +1,8 @@
+// Collision resolution, run once per simulation step after movement:
+// swept-segment tests for bullets, the dash path and core pickups (so fast
+// objects cannot tunnel), then contact tests that produce the death reason,
+// and near-miss detection that pays out only once the player has left the
+// danger band without touching anything.
 import { arena, clamp } from './player.js';
 import { createSentinel } from './sentinels.js';
 import { burst, collectCore, rewardKill, rewardNearMiss } from './scoring.js';
@@ -17,6 +22,9 @@ function destroy(game, enemy, dash, reinforcements) {
   burst(game, enemy.x, enemy.y, enemy.color, dash ? 19 : 12, dash ? 260 : 175);
   sound('explosion');
   if (enemy.kind !== 'splitter' || dash) return;
+  // A shot-killed splitter breaks into two shards beside the wreck. They are
+  // born in a 0.3 s grace window (non-lethal, translucent) so a kill at point
+  // blank can never chain into an unavoidable death.
   for (const side of [-1, 1]) {
     const x = clamp(enemy.x - Math.sin(enemy.angle) * 16 * side, arena.left + 12, arena.right - 12);
     const y = clamp(enemy.y + Math.cos(enemy.angle) * 16 * side, arena.top + 12, arena.bottom - 12);
@@ -26,12 +34,18 @@ function destroy(game, enemy, dash, reinforcements) {
   }
 }
 
+function deathReason(hazard) {
+  if (!hazard.name) return 'Shot by a Turret bolt';
+  if (hazard.kind === 'splitter') return 'Caught by a Splitter';
+  return `Rammed by a ${hazard.name}`;
+}
+
 export function resolveCollisions(game) {
   const { player } = game;
   const reinforcements = [];
   for (const bullet of game.bullets) {
-    const enemy = game.enemies.find(enemy => !enemy.dead &&
-      segmentHit(enemy.x, enemy.y, bullet.px, bullet.py, bullet.x, bullet.y, enemy.radius + 2));
+    const enemy = game.enemies.find(candidate => !candidate.dead &&
+      segmentHit(candidate.x, candidate.y, bullet.px, bullet.py, bullet.x, bullet.y, candidate.radius + 2));
     if (!enemy) continue;
     bullet.dead = true;
     destroy(game, enemy, false, reinforcements);
@@ -49,19 +63,18 @@ export function resolveCollisions(game) {
 
   let reason;
   if (player.dash === 0 && player.invulnerable === 0) {
-    // Award a close pass only after leaving the danger band without contact.
     for (const hazard of [...game.enemies, ...game.bolts]) {
       if (hazard.grace > 0) continue;
       const distance = Math.hypot(player.x - hazard.x, player.y - hazard.y);
-      const contact = player.radius + hazard.radius;
-      if (distance <= contact) {
-        reason = hazard.name
-          ? hazard.kind === 'splitter' ? 'Caught by a Splitter' : `Rammed by a ${hazard.name}`
-          : 'Shot by a Turret bolt';
+      if (distance <= player.radius + hazard.radius) {
+        reason = deathReason(hazard);
         break;
       }
     }
     if (!reason) {
+      // Near miss: entering the 24 px band arms the hazard; leaving it alive
+      // pays 75 x combo. Contact above takes precedence, so a graze that
+      // actually touches never pays.
       for (const hazard of [...game.enemies, ...game.bolts]) {
         const distance = Math.hypot(player.x - hazard.x, player.y - hazard.y);
         if (distance <= player.radius + hazard.radius + 24) {
@@ -85,4 +98,5 @@ export function resolveCollisions(game) {
     collectCore(game, core);
     return false;
   });
+  return undefined;
 }

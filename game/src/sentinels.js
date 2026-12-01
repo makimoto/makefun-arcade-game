@@ -1,3 +1,8 @@
+// The five sentinel kinds and their movement. Chasers home in, shards (split
+// splitter fragments) home faster, splitters lumber, orbiters hold a ring
+// around the player and lunge periodically, turrets stay fixed and fire
+// bolts. Every kind shares a soft separation force so packs spread out
+// instead of stacking into a single blob.
 import { arena, clamp } from './player.js';
 
 export const types = {
@@ -10,11 +15,14 @@ export const types = {
 
 export function createSentinel(kind, x, y, random) {
   return {
-    ...types[kind], kind, x, y, angle: random() * Math.PI * 2, age: 0, grace: 0,
+    ...types[kind], kind, x, y,
+    angle: random() * Math.PI * 2, age: 0, grace: 0,
     phase: random() * 2.5, direction: random() < .5 ? -1 : 1,
     reload: .7 + random() * 1.1, near: false, nearReady: 0,
   };
 }
+
+const FORWARD_SPEED = { chaser: 117, small: 154, splitter: 73, orbiter: 0 };
 
 export function updateSentinels(game, dt) {
   const { player, wave } = game;
@@ -39,14 +47,13 @@ export function updateSentinels(game, dt) {
       }
       continue;
     }
-    let forward = { chaser: 117, small: 154, splitter: 73, orbiter: 0 }[enemy.kind];
+    let forward = FORWARD_SPEED[enemy.kind];
     let tangent = 0;
     if (enemy.kind === 'orbiter') {
       const lunging = (enemy.age + enemy.phase) % 3.6 > 3;
       forward = lunging ? 232 : clamp((distance - 124) * 2.5, -110, 140);
       tangent = lunging ? 15 : 128 * enemy.direction;
     }
-    // Give mobile sentinels room to approach from different angles.
     let separationX = 0;
     let separationY = 0;
     for (const other of game.enemies) {

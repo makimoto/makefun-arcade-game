@@ -1,3 +1,8 @@
+// make.fun hand-in entrypoint (Node 22, standard library only). Copies the
+// static game and the captured screenshots into the output directory and
+// writes dossier.json through the kit's vendor builder, unchanged. Running
+// it twice into the same directory yields byte-identical output: the
+// destination folders are cleared first so no stale file can leak in.
 import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { buildDossier, DossierError } from './vendor/makefun-game.ts';
@@ -7,8 +12,6 @@ const output = resolve(process.env.MAKEFUN_OUTPUT_DIR ?? '/output');
 
 try {
   mkdirSync(output, { recursive: true });
-  // Clear destinations first so a re-run into the same output directory can
-  // never carry stale files into the dossier.
   rmSync(join(output, 'game'), { recursive: true, force: true });
   cpSync(join(root, 'game'), join(output, 'game'), { recursive: true });
   const screenshots = join(root, 'screenshots');

@@ -1,3 +1,7 @@
+// The player's drift-skiff: inertial movement with an exponential blend
+// toward the input direction, a 960 px/s dash on a 1.05 s cooldown, mouse
+// aim, and a 770 px/s shot every 0.13 s while firing. Also owns the shared
+// arena bounds and the clamp helper used across modules.
 import { sound } from './audio.js';
 
 export const arena = { left: 44, right: 916, top: 105, bottom: 546 };
@@ -24,7 +28,7 @@ export function updatePlayer(game, input, dt) {
   const wasDashing = player.dash > 0;
   player.dash = Math.max(0, player.dash - dt);
   // A dash must not become a death trap on its exit frame: the skiff is still
-  // carrying dash momentum, so grant a short exit window of invulnerability.
+  // carrying dash momentum, so it keeps a short exit window of invulnerability.
   if (wasDashing && player.dash === 0) {
     player.invulnerable = Math.max(player.invulnerable, .12);
   }
@@ -43,12 +47,12 @@ export function updatePlayer(game, input, dt) {
     player.vx += (mx * 274 / length - player.vx) * blend;
     player.vy += (my * 274 / length - player.vy) * blend;
   }
-  const x = player.x + player.vx * dt;
-  const y = player.y + player.vy * dt;
-  player.x = clamp(x, arena.left + 12, arena.right - 12);
-  player.y = clamp(y, arena.top + 12, arena.bottom - 12);
-  if (player.x !== x) player.vx = 0;
-  if (player.y !== y) player.vy = 0;
+  const nextX = player.x + player.vx * dt;
+  const nextY = player.y + player.vy * dt;
+  player.x = clamp(nextX, arena.left + 12, arena.right - 12);
+  player.y = clamp(nextY, arena.top + 12, arena.bottom - 12);
+  if (player.x !== nextX) player.vx = 0;
+  if (player.y !== nextY) player.vy = 0;
 
   for (const point of player.trail) point.life -= dt;
   player.trail = player.trail.filter(point => point.life > 0);
@@ -75,5 +79,6 @@ export function updatePlayer(game, input, dt) {
     bullet.life -= dt;
   }
   game.bullets = game.bullets.filter(bullet => bullet.life > 0 &&
-    bullet.x >= arena.left && bullet.x <= arena.right && bullet.y >= arena.top && bullet.y <= arena.bottom);
+    bullet.x >= arena.left && bullet.x <= arena.right &&
+    bullet.y >= arena.top && bullet.y <= arena.bottom);
 }

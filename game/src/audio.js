@@ -1,4 +1,7 @@
-const sounds = {
+// Synthesised WebAudio effects — no audio assets. One oscillator sweep per
+// event, created lazily on the first user gesture. Sounds are best-effort:
+// if the browser has no usable context, tone() simply stays silent.
+const SOUNDS = {
   shoot: ['triangle', 660, 220, .075, .038],
   explosion: ['sawtooth', 125, 38, .18, .046],
   pickup: ['sine', 490, 1250, .19, .12],
@@ -40,7 +43,7 @@ export function sound(name) {
     tone('sawtooth', 392, 196, .34, .08);
     tone('sawtooth', 262, 131, .44, .08, .16);
     tone('triangle', 131, 65, .55, .09, .3);
-  } else if (sounds[name]) {
-    tone(...sounds[name]);
+  } else if (SOUNDS[name]) {
+    tone(...SOUNDS[name]);
   }
 }

@@ -1,12 +1,18 @@
+// Canvas rendering for the vault arena: a pre-rendered backdrop (grid, seal
+// dial, conduits, floor stencil), the ten spawn gates, cores, sentinels,
+// projectiles, particles, the player's skiff and its dash trail, and the
+// floating score text. Everything visual lives here; game logic never draws.
 import { arena, clamp } from './player.js';
 import { coreTier } from './scoring.js';
 import { gates } from './waves.js';
 
-const width = 960;
-const height = 600;
-const amber = ['#c57b34', '#ed9e44', '#ffcb64', '#ffec9b'];
-let backdrop;
+const WIDTH = 960;
+const HEIGHT = 600;
+const CORE_COLORS = ['#c57b34', '#ed9e44', '#ffcb64', '#ffec9b'];
+const CORE_LABELS = ['', '', '200', '400'];
+let backdropCache;
 
+// Polyline stroke through flat x/y pairs.
 export function line(ctx, color, thickness, ...points) {
   ctx.beginPath();
   ctx.moveTo(points[0], points[1]);
@@ -16,28 +22,30 @@ export function line(ctx, color, thickness, ...points) {
   ctx.stroke();
 }
 
-function shape(ctx, points, fill, stroke, width = 1.5) {
+function shape(ctx, points, fill, stroke, strokeWidth = 1.5) {
   ctx.beginPath();
-  ctx.moveTo(...points[0]);
-  for (const point of points.slice(1)) ctx.lineTo(...point);
+  ctx.moveTo(points[0][0], points[0][1]);
+  for (const [x, y] of points.slice(1)) ctx.lineTo(x, y);
   ctx.closePath();
   ctx.fillStyle = fill;
   ctx.fill();
   if (stroke) {
     ctx.strokeStyle = stroke;
-    ctx.lineWidth = width;
+    ctx.lineWidth = strokeWidth;
     ctx.stroke();
   }
 }
 
 function polygon(sides, radius, angle = 0) {
-  return Array.from({ length: sides }, (_, i) => {
+  const points = [];
+  for (let i = 0; i < sides; i++) {
     const a = angle + Math.PI * 2 * i / sides;
-    return [Math.cos(a) * radius, Math.sin(a) * radius];
-  });
+    points.push([Math.cos(a) * radius, Math.sin(a) * radius]);
+  }
+  return points;
 }
 
-function circle(ctx, x, y, radius, color, thickness) {
+function ring(ctx, x, y, radius, color, thickness) {
   ctx.beginPath();
   ctx.arc(x, y, radius, 0, Math.PI * 2);
   if (thickness) {
@@ -50,17 +58,21 @@ function circle(ctx, x, y, radius, color, thickness) {
   }
 }
 
+// The backdrop is painted once into an offscreen canvas: a radial-lit grid
+// floor, the central seal dial, conduit lines running from the dial to the
+// gate corners, and the vault name stencilled into the floor. The stencil and
+// conduits are what make the arena read as a vault rather than a bare grid.
 function buildBackdrop() {
   const layer = document.createElement('canvas');
-  layer.width = width;
-  layer.height = height;
+  layer.width = WIDTH;
+  layer.height = HEIGHT;
   const ctx = layer.getContext('2d');
+  ctx.fillStyle = '#0a0617';
+  ctx.fillRect(0, 0, WIDTH, HEIGHT);
   const field = ctx.createRadialGradient(480, 308, 24, 480, 320, 499);
   field.addColorStop(0, '#20113a');
   field.addColorStop(.65, '#140a2d');
   field.addColorStop(1, '#0a061b');
-  ctx.fillStyle = '#0a0617';
-  ctx.fillRect(0, 0, width, height);
   ctx.fillStyle = field;
   ctx.fillRect(arena.left, arena.top, arena.right - arena.left, arena.bottom - arena.top);
   for (let x = 60; x < arena.right; x += 28) {
@@ -74,13 +86,10 @@ function buildBackdrop() {
   vignette.addColorStop(1, '#0b0620b8');
   ctx.fillStyle = vignette;
   ctx.fillRect(arena.left, arena.top, arena.right - arena.left, arena.bottom - arena.top);
-  circle(ctx, 480, 326, 122, '#3a2354', 1);
+  ring(ctx, 480, 326, 122, '#3a2354', 1);
   ctx.setLineDash([3, 8]);
-  circle(ctx, 480, 326, 136, '#3a2354', 1);
+  ring(ctx, 480, 326, 136, '#3a2354', 1);
   ctx.setLineDash([]);
-  // Vault architecture: radial conduits from the seal dial to the gates, and
-  // the vault's name stencilled into the floor so the arena reads as a vault,
-  // not a bare grid.
   for (const [gx, gy] of [[218, 105], [740, 105], [218, 546], [740, 546], [44, 326], [916, 326]]) {
     line(ctx, '#2c1c47', 3, 480, 326, gx, gy);
     line(ctx, '#3d2760', 1, 480, 326, gx, gy);
@@ -102,6 +111,8 @@ function buildBackdrop() {
     line(ctx, '#a778c6', 2, x, y + sy * 28, x, y, x + sx * 28, y);
     line(ctx, '#64437f', 1, x + sx * 8, y + sy * 19, x + sx * 8, y + sy * 8, x + sx * 19, y + sy * 8);
   }
+  // Ruler ticks along the frame; the top-centre span is left clear so the
+  // combo timer bar in the HUD never collides with a tick.
   for (let x = 56; x <= 905; x += 14) {
     if (x < 388 || x > 572) line(ctx, '#402c58', 1, x, 93, x, x % 4 ? 89 : 86);
     line(ctx, '#402c58', 1, x, 558, x, x % 4 ? 561 : 564);
@@ -134,6 +145,7 @@ function drawGates(ctx, game) {
   });
 }
 
+// The player's skiff silhouette; also reused by the HUD for lives icons.
 export function drawShip(ctx, x, y, angle, scale = 1, color = '#65ffe6', filled = true) {
   ctx.save();
   ctx.translate(x, y);
@@ -167,6 +179,8 @@ function drawTrail(ctx, player) {
 function drawSentinel(ctx, enemy, time) {
   const { x, y, radius: r, kind, angle, color } = enemy;
   ctx.save();
+  // Freshly spawned sentinels and splitter shards are in a non-lethal grace
+  // window; they render translucent so the player can read that state.
   if (enemy.grace > 0) ctx.globalAlpha = .45;
   ctx.translate(x, y);
   ctx.shadowColor = color;
@@ -190,27 +204,26 @@ function drawSentinel(ctx, enemy, time) {
     shape(ctx, polygon(6, r * .7), '#49153c', '#d342a3', 1);
     line(ctx, '#ffd3ee', 2.5, -3, -10, 5, -2, -5, 3, 2, 10);
   } else {
+    // Turret: fixed square body, barrel rotated toward the player.
     shape(ctx, [[-17, -17], [17, -17], [17, 17], [-17, 17]], '#652338', color, 2.4);
     ctx.shadowBlur = 0;
     ctx.rotate(angle);
     line(ctx, color, 8, 2, 0, 22, 0);
     line(ctx, '#ffcab2', 2, 4, 0, 22, 0);
-    circle(ctx, 0, 0, 6, '#ffd7b6', 2);
+    ring(ctx, 0, 0, 6, '#ffd7b6', 2);
   }
   ctx.restore();
 }
 
-const coreLabels = ['', '', '200', '400'];
-
 function drawCore(ctx, core, time) {
   const tier = coreTier(core);
-  const color = amber[tier];
+  const color = CORE_COLORS[tier];
   ctx.save();
   ctx.translate(core.x, core.y);
-  // A core about to destabilise (15s lifetime) blinks as a last warning.
+  // Cores destabilise at 15 s; from 12 s they blink as a last warning.
   if (core.age > 12 && Math.sin(time * 16 + core.x) > .1) ctx.globalAlpha = .3;
   const radius = 10 + tier * 1.45;
-  circle(ctx, 0, 0, radius + 6 + Math.sin(time * 4 + core.x) * 1.5, '#a86642', 1);
+  ring(ctx, 0, 0, radius + 6 + Math.sin(time * 4 + core.x) * 1.5, '#a86642', 1);
   ctx.shadowBlur = 10 + tier * 3;
   ctx.shadowColor = color;
   shape(ctx, polygon(4, radius), '#643a2a', color, 1.8);
@@ -227,14 +240,16 @@ function drawCore(ctx, core, time) {
     const x = (i - tier / 2) * 5;
     line(ctx, color, 1.7, x - 1, radius + 9, x + 1, radius + 9);
   }
-  if (coreLabels[tier]) {
+  // Ripened cores carry their point value in the picture itself, so the
+  // greed decision (dive now or let it ripen) is readable at a glance.
+  if (CORE_LABELS[tier]) {
     ctx.font = '800 11px monospace';
     ctx.textAlign = 'center';
     ctx.lineWidth = 3.5;
     ctx.strokeStyle = '#160b29';
-    ctx.strokeText(coreLabels[tier], 0, radius + 24);
+    ctx.strokeText(CORE_LABELS[tier], 0, radius + 24);
     ctx.fillStyle = color;
-    ctx.fillText(coreLabels[tier], 0, radius + 24);
+    ctx.fillText(CORE_LABELS[tier], 0, radius + 24);
   }
   ctx.restore();
 }
@@ -253,9 +268,33 @@ function drawProjectile(ctx, bullet, color, highlight, length, thickness) {
   ctx.restore();
 }
 
+// Double gold chevron over the nearest lethal threat. Turret bolts count as
+// threats: the marker must sit on whatever can kill the player next.
+function drawThreatMarker(ctx, game) {
+  if (game.mode !== 'playing') return;
+  const { player } = game;
+  let nearest = null;
+  let nearestDistance = Infinity;
+  for (const hazard of [...game.enemies, ...game.bolts]) {
+    const distance = Math.hypot(player.x - hazard.x, player.y - hazard.y) - (hazard.radius ?? 6);
+    if (distance < nearestDistance) {
+      nearest = hazard;
+      nearestDistance = distance;
+    }
+  }
+  if (!nearest) return;
+  const r = nearest.radius ?? 6;
+  for (const [dy, half] of [[-13, 9], [-20, 13]]) {
+    line(ctx, '#160b29', 5.5, nearest.x - half, nearest.y - r + dy + 7,
+      nearest.x, nearest.y - r + dy, nearest.x + half, nearest.y - r + dy + 7);
+    line(ctx, '#ffd76a', 3, nearest.x - half, nearest.y - r + dy + 7,
+      nearest.x, nearest.y - r + dy, nearest.x + half, nearest.y - r + dy + 7);
+  }
+}
+
 export function drawArena(ctx, game) {
-  backdrop ??= buildBackdrop();
-  ctx.drawImage(backdrop, 0, 0);
+  backdropCache ??= buildBackdrop();
+  ctx.drawImage(backdropCache, 0, 0);
   drawGates(ctx, game);
   const { player, time } = game;
   ctx.save();
@@ -264,33 +303,8 @@ export function drawArena(ctx, game) {
   ctx.clip();
   for (const core of game.cores) drawCore(ctx, core, time);
   drawTrail(ctx, player);
-  let nearest;
-  let nearestDistance = Infinity;
-  for (const enemy of game.enemies) {
-    drawSentinel(ctx, enemy, time);
-    const distance = Math.hypot(player.x - enemy.x, player.y - enemy.y) - enemy.radius;
-    if (distance < nearestDistance) {
-      nearest = enemy;
-      nearestDistance = distance;
-    }
-  }
-  // Lethal turret bolts count as threats too: the marker must sit on whatever
-  // can kill the player next, not only on the nearest sentinel body.
-  for (const bolt of game.bolts) {
-    const distance = Math.hypot(player.x - bolt.x, player.y - bolt.y) - (bolt.radius ?? 6);
-    if (distance < nearestDistance) {
-      nearest = bolt;
-      nearestDistance = distance;
-    }
-  }
-  if (nearest && game.mode === 'playing') {
-    const { x, y } = nearest;
-    const r = nearest.radius ?? 6;
-    for (const [dy, half] of [[-13, 9], [-20, 13]]) {
-      line(ctx, '#160b29', 5.5, x - half, y - r + dy + 7, x, y - r + dy, x + half, y - r + dy + 7);
-      line(ctx, '#ffd76a', 3, x - half, y - r + dy + 7, x, y - r + dy, x + half, y - r + dy + 7);
-    }
-  }
+  for (const enemy of game.enemies) drawSentinel(ctx, enemy, time);
+  drawThreatMarker(ctx, game);
   for (const bullet of game.bullets) drawProjectile(ctx, bullet, '#42f6fa', '#edfffd', 23, 3.5);
   for (const bolt of game.bolts) drawProjectile(ctx, bolt, '#ff654f', '#fff0ba', 16, 6);
   for (const particle of game.particles) {
@@ -303,14 +317,14 @@ export function drawArena(ctx, game) {
     const age = 1 - game.deathTime / 1.15;
     if (age < .65) {
       ctx.globalAlpha = 1 - age / .65;
-      circle(ctx, player.x, player.y, 13 + age * 185, '#72ffe8', 3);
-      circle(ctx, player.x, player.y, 6 + age * 135, '#effffd', 1.5);
+      ring(ctx, player.x, player.y, 13 + age * 185, '#72ffe8', 3);
+      ring(ctx, player.x, player.y, 6 + age * 135, '#effffd', 1.5);
       ctx.globalAlpha = 1;
     }
   } else if (game.mode !== 'gameover') {
     if (player.invulnerable > 0) {
       ctx.globalAlpha = .68 + .32 * Math.sin(time * 23);
-      circle(ctx, player.x, player.y, 22, '#7ffce9', 2.4);
+      ring(ctx, player.x, player.y, 22, '#7ffce9', 2.4);
       ctx.globalAlpha = 1;
     }
     ctx.shadowColor = '#2deaff';
