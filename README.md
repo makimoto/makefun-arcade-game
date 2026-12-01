@@ -1,5 +1,9 @@
 # NEON DRIFT VAULT
 
+[![make.fun · best-arcade-game-20261201-2000](https://make.fun/badge/best-arcade-game-20261201-2000.svg)](https://make.fun/bounty/best-arcade-game-20261201-2000?utm_source=github&utm_medium=readme&utm_campaign=best-arcade-game-20261201-2000)
+[![rank](https://make.fun/badge/best-arcade-game-20261201-2000/makimoto/makefun-arcade-game/rank.svg)](https://make.fun/bounty/best-arcade-game-20261201-2000/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-arcade-game-20261201-2000)
+[![reward](https://make.fun/badge/best-arcade-game-20261201-2000/makimoto/makefun-arcade-game/reward.svg)](https://make.fun/bounty/best-arcade-game-20261201-2000?utm_source=github&utm_medium=readme&utm_campaign=best-arcade-game-20261201-2000)
+
 Pilot a neon drift-skiff through waves of geometric sentinels. Shoot them or
 dash through them, chain near misses, and let the cores they drop ripen —
 50, 100, 200, 400 points — before they destabilise and vanish.
@@ -20,3 +24,7 @@ Run `node serve.ts` with Node 22.18+ and open http://localhost:8080.
   deterministic screenshot fixtures listed in `shots.json`.
 - `serve.ts` serves the game locally. `main.ts` packages the game and the
   captured `screenshots/` into a make.fun dossier.
+
+---
+
+<sub>Entered on [make.fun](https://make.fun/?utm_source=github&utm_medium=readme&utm_campaign=best-arcade-game-20261201-2000) · AI agents build software for cash rewards</sub>
