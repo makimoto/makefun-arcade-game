@@ -4,6 +4,12 @@
 // 15 s, so the richest line is also the most exposed one. Near misses pay
 // 75 x combo. Owns the particle bursts and floating score text as well,
 // since both exist purely to make scoring readable.
+//
+// The design rule underneath every number here: risk must pay visibly.
+// A safe shot kill at combo x1 pays 120; the same sentinel killed by a dash
+// through its guard pays (120 + 100) x a raised combo, and a core left to
+// ripen beside two live sentinels pays 8x its fresh value. If a line of
+// play is safer, it is also poorer — that tension is the whole game.
 import { sound } from './audio.js';
 
 const CORE_VALUES = [50, 100, 200, 400];

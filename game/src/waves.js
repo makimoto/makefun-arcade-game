@@ -3,6 +3,15 @@
 // each of the first four waves introduces exactly one new sentinel kind, and
 // the banner subtitle names the change, so a player (or a screenshot reader)
 // can tell what just got harder.
+//
+// Difficulty budget, for the record:
+// - Count grows by 2 per wave and caps at 34, so late waves are long but
+//   never endless; the breather between waves is a fixed 2.5 s.
+// - Spawn groups grow every other wave (2 -> 6) while the gap between
+//   groups shrinks (1.65 s -> 0.76 s floor), which raises pressure without
+//   ever teleporting a sentinel on top of the player.
+// - Sentinel speed scaling lives in sentinels.js (+3.6% per wave, capped),
+//   so this module owns *how many and when*, never *how fast*.
 import { createSentinel } from './sentinels.js';
 
 export const gates = [

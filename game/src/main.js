@@ -11,7 +11,7 @@ import { resolveCollisions } from './collisions.js';
 import { burst, updateParticles, updateScoring } from './scoring.js';
 import { drawArena } from './render.js';
 import { drawHud } from './hud.js';
-import { sound, unlockAudio } from './audio.js';
+import { sound, toggleMute, unlockAudio } from './audio.js';
 import { mulberry32 } from './random.js';
 import { stageShot } from './shots.js';
 
@@ -51,6 +51,7 @@ function restart() {
 const input = bindInput(canvas, {
   gesture: unlockAudio,
   key(code) {
+    if (code === 'KeyM') toggleMute();
     if ((code === 'Enter' || code === 'Space') &&
       (game.mode === 'title' || game.mode === 'gameover')) restart();
     if (game.shot || (code !== 'KeyP' && code !== 'Escape')) return;

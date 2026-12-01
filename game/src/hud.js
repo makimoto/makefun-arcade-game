@@ -136,7 +136,7 @@ function drawBottomBar(ctx, game) {
     { size: 13, align: 'left', color: rest ? DIM : CYAN, mono: true });
   line(ctx, '#352748', 3, 45, 588, 143, 588);
   line(ctx, CYAN, 3, 45, 588, 45 + 98 * (1 - rest / dashCooldown), 588);
-  label(ctx, 'P / ESC PAUSE', 916, 580, { size: 12, align: 'right', color: DIM, mono: true });
+  label(ctx, 'P / ESC PAUSE · M MUTE', 916, 580, { size: 12, align: 'right', color: DIM, mono: true });
 }
 
 export function drawHud(ctx, game) {

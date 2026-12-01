@@ -11,6 +11,15 @@ const SOUNDS = {
 };
 
 let context;
+let muted = false;
+
+// M toggles every sound at once; the HUD has no room for a state readout, so
+// the toggle is silent-by-design feedback (the next shot either chirps or not).
+export function toggleMute() {
+  muted = !muted;
+  return muted;
+}
+
 export function unlockAudio() {
   try {
     context ??= new AudioContext();
@@ -21,7 +30,7 @@ export function unlockAudio() {
 }
 
 function tone(waveform, from, to, duration, volume, delay = 0) {
-  if (context?.state !== 'running') return;
+  if (muted || context?.state !== 'running') return;
   const start = context.currentTime + delay;
   const oscillator = context.createOscillator();
   const gain = context.createGain();

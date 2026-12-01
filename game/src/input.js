@@ -4,7 +4,7 @@
 // pause / restart decisions are delegated to the callbacks from main.js.
 const WATCHED = new Set([
   'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight',
-  'Space', 'ShiftLeft', 'ShiftRight', 'Enter', 'KeyP', 'Escape',
+  'Space', 'ShiftLeft', 'ShiftRight', 'Enter', 'KeyP', 'Escape', 'KeyM',
 ]);
 
 export function bindInput(canvas, { key, click, gesture, blur }) {
