@@ -23,6 +23,35 @@ export function createSentinel(kind, x, y, random) {
 }
 
 const FORWARD_SPEED = { chaser: 117, small: 154, splitter: 73, orbiter: 0 };
+const ORBITER_RING = 124;
+const ORBITER_PERIOD = 3.6;
+const ORBITER_LUNGE_AT = 3;
+
+// Soft separation: each sentinel is pushed away from neighbours whose
+// personal space (radii + 7 px) it intrudes on, scaled by overlap depth.
+function separation(game, enemy) {
+  let pushX = 0;
+  let pushY = 0;
+  for (const other of game.enemies) {
+    if (enemy === other) continue;
+    const sx = enemy.x - other.x;
+    const sy = enemy.y - other.y;
+    const gap = Math.hypot(sx, sy);
+    const margin = enemy.radius + other.radius + 7;
+    if (gap > 0 && gap < margin) {
+      const push = (margin - gap) * 3 / gap;
+      pushX += sx * push;
+      pushY += sy * push;
+    }
+  }
+  return [pushX, pushY];
+}
+
+function orbiterMotion(enemy, distance) {
+  const lunging = (enemy.age + enemy.phase) % ORBITER_PERIOD > ORBITER_LUNGE_AT;
+  if (lunging) return [232, 15];
+  return [clamp((distance - ORBITER_RING) * 2.5, -110, 140), 128 * enemy.direction];
+}
 
 export function updateSentinels(game, dt) {
   const { player, wave } = game;
@@ -49,25 +78,8 @@ export function updateSentinels(game, dt) {
     }
     let forward = FORWARD_SPEED[enemy.kind];
     let tangent = 0;
-    if (enemy.kind === 'orbiter') {
-      const lunging = (enemy.age + enemy.phase) % 3.6 > 3;
-      forward = lunging ? 232 : clamp((distance - 124) * 2.5, -110, 140);
-      tangent = lunging ? 15 : 128 * enemy.direction;
-    }
-    let separationX = 0;
-    let separationY = 0;
-    for (const other of game.enemies) {
-      if (enemy === other) continue;
-      const sx = enemy.x - other.x;
-      const sy = enemy.y - other.y;
-      const gap = Math.hypot(sx, sy);
-      const margin = enemy.radius + other.radius + 7;
-      if (gap > 0 && gap < margin) {
-        const push = (margin - gap) * 3 / gap;
-        separationX += sx * push;
-        separationY += sy * push;
-      }
-    }
+    if (enemy.kind === 'orbiter') [forward, tangent] = orbiterMotion(enemy, distance);
+    const [separationX, separationY] = separation(game, enemy);
     enemy.x = clamp(enemy.x + ((ux * forward - uy * tangent) * speedScale + separationX) * dt,
       arena.left + enemy.radius, arena.right - enemy.radius);
     enemy.y = clamp(enemy.y + ((uy * forward + ux * tangent) * speedScale + separationY) * dt,

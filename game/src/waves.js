@@ -32,21 +32,33 @@ function mixFor(wave) {
   return mix;
 }
 
+// Spawn plan for a wave: `count` sentinels in staggered groups, cycling the
+// wave's kind mix and walking the gates with a stride of 3 so spawns spread
+// around the frame instead of clumping at one gate.
+function buildSchedule(game) {
+  const count = Math.min(4 + game.wave * 2, 34);
+  const group = Math.min(2 + Math.floor((game.wave - 1) / 2), 6);
+  const mix = mixFor(game.wave);
+  const offset = Math.floor(game.random() * gates.length);
+  const groupGap = Math.max(.76, 1.65 - .09 * game.wave);
+  const schedule = [];
+  for (let index = 0; index < count; index++) {
+    schedule.push({
+      kind: mix[index % mix.length],
+      gate: (offset + index * 3 + Math.floor(index / 10)) % gates.length,
+      at: 1.15 + Math.floor(index / group) * groupGap + (index % group) * .11,
+    });
+  }
+  return schedule;
+}
+
 export function startWave(game) {
   game.wave++;
   game.waveTime = 0;
   game.breather = null;
   game.banner = 1.85;
   game.bannerText = BANNER_TEXTS[game.wave] ?? 'DUAL-GATE SURGE';
-  const count = Math.min(4 + game.wave * 2, 34);
-  const group = Math.min(2 + Math.floor((game.wave - 1) / 2), 6);
-  const mix = mixFor(game.wave);
-  const offset = Math.floor(game.random() * gates.length);
-  game.schedule = Array.from({ length: count }, (_, index) => ({
-    kind: mix[index % mix.length],
-    gate: (offset + index * 3 + Math.floor(index / 10)) % gates.length,
-    at: 1.15 + Math.floor(index / group) * Math.max(.76, 1.65 - .09 * game.wave) + (index % group) * .11,
-  }));
+  game.schedule = buildSchedule(game);
 }
 
 export function updateWaves(game, dt, onWave) {

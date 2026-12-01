@@ -35,14 +35,22 @@ function tone(waveform, from, to, duration, volume, delay = 0) {
   oscillator.stop(start + duration);
 }
 
+// Two multi-tone cues: the wave chime rises, the game-over sting falls.
+const SEQUENCES = {
+  wave: [
+    ['triangle', 330, 440, .17, .09, 0],
+    ['triangle', 550, 660, .23, .1, .11],
+  ],
+  gameover: [
+    ['sawtooth', 392, 196, .34, .08, 0],
+    ['sawtooth', 262, 131, .44, .08, .16],
+    ['triangle', 131, 65, .55, .09, .3],
+  ],
+};
+
 export function sound(name) {
-  if (name === 'wave') {
-    tone('triangle', 330, 440, .17, .09);
-    tone('triangle', 550, 660, .23, .1, .11);
-  } else if (name === 'gameover') {
-    tone('sawtooth', 392, 196, .34, .08);
-    tone('sawtooth', 262, 131, .44, .08, .16);
-    tone('triangle', 131, 65, .55, .09, .3);
+  if (SEQUENCES[name]) {
+    for (const note of SEQUENCES[name]) tone(...note);
   } else if (SOUNDS[name]) {
     tone(...SOUNDS[name]);
   }

@@ -94,28 +94,17 @@ function drawWaveBanner(ctx, game) {
   ctx.restore();
 }
 
-export function drawHud(ctx, game) {
-  ctx.save();
-  if (game.mode === 'title') drawTitle(ctx);
-  if (game.mode === 'gameover') drawGameOver(ctx, game);
-  if (game.mode === 'playing' && game.banner > 0) drawWaveBanner(ctx, game);
-  if (game.mode === 'dying') {
-    panel(ctx, 245, 135, 470, 68, '#ff80bd');
-    label(ctx, game.reason, 480, 180, { size: 30, color: '#ff9fcc' });
-  }
-  if (game.mode === 'paused') {
-    ctx.fillStyle = '#0b0619b8';
-    ctx.fillRect(38, 99, 884, 454);
-    panel(ctx, 301, 251, 358, 145, '#b991f7');
-    label(ctx, 'PAUSED', 480, 317, { size: 48 });
-    label(ctx, 'P or Esc to resume', 480, 360, { size: 17, color: DIM });
-  }
-  if (game.mode === 'playing' && game.breather !== null) {
-    label(ctx, `WAVE ${game.wave} CLEAR`, 480, 144, { size: 20, color: CYAN, mono: true, spacing: 2 });
-  }
+function drawPaused(ctx) {
+  ctx.fillStyle = '#0b0619b8';
+  ctx.fillRect(38, 99, 884, 454);
+  panel(ctx, 301, 251, 358, 145, '#b991f7');
+  label(ctx, 'PAUSED', 480, 317, { size: 48 });
+  label(ctx, 'P or Esc to resume', 480, 360, { size: 17, color: DIM });
+}
 
-  // Top bar: wave left, score centre, lives right — the classic arcade
-  // arrangement, identical in every mode so screenshots cross-check cleanly.
+// Top bar: wave left, score centre, lives right — the classic arcade
+// arrangement, identical in every mode so screenshots cross-check cleanly.
+function drawTopBar(ctx, game) {
   label(ctx, `WAVE ${game.mode === 'title' ? 1 : game.wave}`, 44, 51,
     { align: 'left', size: 29, mono: true, weight: 800, color: CYAN });
   label(ctx, `SCORE ${paddedScore(game.score)}`, 480, 51, { size: 37, mono: true, weight: 900 });
@@ -133,19 +122,37 @@ export function drawHud(ctx, game) {
     line(ctx, '#3d294d', 2, 402, 87, 558, 87);
     line(ctx, '#d4945e', 2, 480 - half, 87, 480 + half, 87);
   }
+}
 
+function drawBottomBar(ctx, game) {
   // On the game-over screen the panel's restart prompt is the one instruction
   // that matters; the generic controls hint steps aside so they never compete.
   if (game.mode !== 'gameover') {
     label(ctx, 'WASD move · Mouse aim+shoot · Space dash', 480, 580, { size: 13, color: DIM });
   }
-  if (game.mode !== 'title' && game.mode !== 'gameover') {
-    const rest = game.player.dashReady;
-    label(ctx, rest ? 'DASH' : 'DASH READY', 44, 580,
-      { size: 13, align: 'left', color: rest ? DIM : CYAN, mono: true });
-    line(ctx, '#352748', 3, 45, 588, 143, 588);
-    line(ctx, CYAN, 3, 45, 588, 45 + 98 * (1 - rest / dashCooldown), 588);
-    label(ctx, 'P / ESC PAUSE', 916, 580, { size: 12, align: 'right', color: DIM, mono: true });
+  if (game.mode === 'title' || game.mode === 'gameover') return;
+  const rest = game.player.dashReady;
+  label(ctx, rest ? 'DASH' : 'DASH READY', 44, 580,
+    { size: 13, align: 'left', color: rest ? DIM : CYAN, mono: true });
+  line(ctx, '#352748', 3, 45, 588, 143, 588);
+  line(ctx, CYAN, 3, 45, 588, 45 + 98 * (1 - rest / dashCooldown), 588);
+  label(ctx, 'P / ESC PAUSE', 916, 580, { size: 12, align: 'right', color: DIM, mono: true });
+}
+
+export function drawHud(ctx, game) {
+  ctx.save();
+  if (game.mode === 'title') drawTitle(ctx);
+  if (game.mode === 'gameover') drawGameOver(ctx, game);
+  if (game.mode === 'playing' && game.banner > 0) drawWaveBanner(ctx, game);
+  if (game.mode === 'dying') {
+    panel(ctx, 245, 135, 470, 68, '#ff80bd');
+    label(ctx, game.reason, 480, 180, { size: 30, color: '#ff9fcc' });
   }
+  if (game.mode === 'paused') drawPaused(ctx);
+  if (game.mode === 'playing' && game.breather !== null) {
+    label(ctx, `WAVE ${game.wave} CLEAR`, 480, 144, { size: 20, color: CYAN, mono: true, spacing: 2 });
+  }
+  drawTopBar(ctx, game);
+  drawBottomBar(ctx, game);
   ctx.restore();
 }

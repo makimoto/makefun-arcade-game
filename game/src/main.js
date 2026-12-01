@@ -94,29 +94,21 @@ function respawn() {
   game.mode = 'playing';
 }
 
-function update(dt) {
-  if (game.mode === 'paused' || game.mode === 'gameover') return;
-  game.time += dt;
-  if (game.mode === 'title') return;
-  updateParticles(game, dt);
-  if (game.mode === 'dying') {
-    game.deathTime -= dt;
-    if (game.deathTime > 0) return;
-    if (game.lives === 0) {
-      game.mode = 'gameover';
-      sound('gameover');
-    } else {
-      respawn();
-    }
-    input.dash = false;
-    return;
+// Death sequence: the dying pause plays out, then either the game-over
+// panel (last life spent) or a fair respawn.
+function updateDying(dt) {
+  game.deathTime -= dt;
+  if (game.deathTime > 0) return;
+  if (game.lives === 0) {
+    game.mode = 'gameover';
+    sound('gameover');
+  } else {
+    respawn();
   }
-  updateWaves(game, dt, () => sound('wave'));
-  updateScoring(game, dt);
-  updatePlayer(game, input, dt);
-  updateSentinels(game, dt);
-  const reason = resolveCollisions(game);
-  if (!reason) return;
+  input.dash = false;
+}
+
+function onPlayerDeath(reason) {
   game.lives--;
   game.combo = 1;
   game.comboTime = 0;
@@ -128,6 +120,23 @@ function update(dt) {
   burst(game, game.player.x, game.player.y, '#5bffe7', 43, 360);
   burst(game, game.player.x, game.player.y, '#fff9e5', 21, 225);
   sound('hit');
+}
+
+function update(dt) {
+  if (game.mode === 'paused' || game.mode === 'gameover') return;
+  game.time += dt;
+  if (game.mode === 'title') return;
+  updateParticles(game, dt);
+  if (game.mode === 'dying') {
+    updateDying(dt);
+    return;
+  }
+  updateWaves(game, dt, () => sound('wave'));
+  updateScoring(game, dt);
+  updatePlayer(game, input, dt);
+  updateSentinels(game, dt);
+  const reason = resolveCollisions(game);
+  if (reason) onPlayerDeath(reason);
 }
 
 function paint() {

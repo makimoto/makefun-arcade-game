@@ -58,15 +58,21 @@ export function updateScoring(game, dt) {
   game.sinceKill += dt;
   game.comboTime = Math.max(0, game.comboTime - dt);
   if (!game.comboTime) game.combo = 1;
-  for (const core of game.cores) core.age += dt;
   // Expiry is what makes ripening a decision instead of a savings account:
   // wait for 400 and the core may vanish, or kill you on the way in.
-  game.cores = game.cores.filter(core => core.age < CORE_LIFETIME);
+  const surviving = [];
+  for (const core of game.cores) {
+    core.age += dt;
+    if (core.age < CORE_LIFETIME) surviving.push(core);
+  }
+  game.cores = surviving;
+  const floaters = [];
   for (const floater of game.floaters) {
     floater.life -= dt;
     floater.y -= dt * 29;
+    if (floater.life > 0) floaters.push(floater);
   }
-  game.floaters = game.floaters.filter(floater => floater.life > 0);
+  game.floaters = floaters;
 }
 
 export function burst(game, x, y, color, count, speed) {

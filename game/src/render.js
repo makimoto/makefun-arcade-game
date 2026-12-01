@@ -86,14 +86,28 @@ function buildBackdrop() {
   vignette.addColorStop(1, '#0b0620b8');
   ctx.fillStyle = vignette;
   ctx.fillRect(arena.left, arena.top, arena.right - arena.left, arena.bottom - arena.top);
+  paintSeal(ctx);
+  paintFrame(ctx);
+  return layer;
+}
+
+// The central seal: two dial rings plus the conduit spokes that run from the
+// dial out to the six frame gates — the vault's floor machinery.
+function paintSeal(ctx) {
   ring(ctx, 480, 326, 122, '#3a2354', 1);
   ctx.setLineDash([3, 8]);
   ring(ctx, 480, 326, 136, '#3a2354', 1);
   ctx.setLineDash([]);
-  for (const [gx, gy] of [[218, 105], [740, 105], [218, 546], [740, 546], [44, 326], [916, 326]]) {
+  const spokes = [[218, 105], [740, 105], [218, 546], [740, 546], [44, 326], [916, 326]];
+  for (const [gx, gy] of spokes) {
     line(ctx, '#2c1c47', 3, 480, 326, gx, gy);
     line(ctx, '#3d2760', 1, 480, 326, gx, gy);
   }
+}
+
+// Floor stencil, dial cross-marks, the double frame with lit corners, and
+// the ruler ticks around the arena edge.
+function paintFrame(ctx) {
   ctx.save();
   ctx.font = '800 16px system-ui, sans-serif';
   ctx.textAlign = 'center';
@@ -117,7 +131,6 @@ function buildBackdrop() {
     if (x < 388 || x > 572) line(ctx, '#402c58', 1, x, 93, x, x % 4 ? 89 : 86);
     line(ctx, '#402c58', 1, x, 558, x, x % 4 ? 561 : 564);
   }
-  return layer;
 }
 
 function drawGates(ctx, game) {
@@ -334,6 +347,12 @@ export function drawArena(ctx, game) {
   }
   ctx.restore();
 
+  drawFloaters(ctx, game);
+}
+
+// Floating score text, clamped inside the arena so a kill at the wall never
+// pushes its points readout off the playfield.
+function drawFloaters(ctx, game) {
   ctx.textAlign = 'center';
   ctx.lineJoin = 'round';
   for (const floater of game.floaters) {

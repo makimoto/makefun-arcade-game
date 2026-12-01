@@ -40,6 +40,41 @@ function deathReason(hazard) {
   return `Rammed by a ${hazard.name}`;
 }
 
+function hazards(game) {
+  return [...game.enemies, ...game.bolts];
+}
+
+// First lethal contact wins the death reason. Hazards in their spawn grace
+// window are non-lethal and skipped entirely.
+function contactReason(game) {
+  const { player } = game;
+  for (const hazard of hazards(game)) {
+    if (hazard.grace > 0) continue;
+    const distance = Math.hypot(player.x - hazard.x, player.y - hazard.y);
+    if (distance <= player.radius + hazard.radius) return deathReason(hazard);
+  }
+  return undefined;
+}
+
+// Near miss: entering the 24 px band around a hazard arms it; leaving the
+// band alive pays 75 x combo (see scoring.rewardNearMiss). A 2.5 s cooldown
+// per hazard stops a single orbit from farming the same sentinel forever.
+const NEAR_BAND = 24;
+const NEAR_COOLDOWN = 2.5;
+function trackNearMisses(game) {
+  const { player } = game;
+  for (const hazard of hazards(game)) {
+    const distance = Math.hypot(player.x - hazard.x, player.y - hazard.y);
+    if (distance <= player.radius + hazard.radius + NEAR_BAND) {
+      if (!hazard.nearReady) hazard.near = true;
+    } else if (hazard.near) {
+      hazard.near = false;
+      hazard.nearReady = NEAR_COOLDOWN;
+      rewardNearMiss(game, player.x, player.y);
+    }
+  }
+}
+
 export function resolveCollisions(game) {
   const { player } = game;
   const reinforcements = [];
@@ -63,31 +98,10 @@ export function resolveCollisions(game) {
 
   let reason;
   if (player.dash === 0 && player.invulnerable === 0) {
-    for (const hazard of [...game.enemies, ...game.bolts]) {
-      if (hazard.grace > 0) continue;
-      const distance = Math.hypot(player.x - hazard.x, player.y - hazard.y);
-      if (distance <= player.radius + hazard.radius) {
-        reason = deathReason(hazard);
-        break;
-      }
-    }
-    if (!reason) {
-      // Near miss: entering the 24 px band arms the hazard; leaving it alive
-      // pays 75 x combo. Contact above takes precedence, so a graze that
-      // actually touches never pays.
-      for (const hazard of [...game.enemies, ...game.bolts]) {
-        const distance = Math.hypot(player.x - hazard.x, player.y - hazard.y);
-        if (distance <= player.radius + hazard.radius + 24) {
-          if (!hazard.nearReady) hazard.near = true;
-        } else if (hazard.near) {
-          hazard.near = false;
-          hazard.nearReady = 2.5;
-          rewardNearMiss(game, player.x, player.y);
-        }
-      }
-    }
+    reason = contactReason(game);
+    if (!reason) trackNearMisses(game);
   } else {
-    for (const hazard of [...game.enemies, ...game.bolts]) hazard.near = false;
+    for (const hazard of hazards(game)) hazard.near = false;
   }
   game.enemies.push(...reinforcements);
   if (reason) return reason;
