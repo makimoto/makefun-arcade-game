@@ -61,8 +61,8 @@ function gameOver(ctx, game) {
   panel(ctx, 196, 155, 568, 343, '#ff80bd', .88);
   label(ctx, 'GAME OVER', 480, 240, { size: 67, weight: 900, color: '#ff95c9', spacing: 1 });
   if (game.reason) {
-    label(ctx, game.reason.toUpperCase(), 480, 276,
-      { size: 19, weight: 800, mono: true, color: '#ff9fcc', spacing: 2 });
+    label(ctx, game.reason.toUpperCase(), 480, 278,
+      { size: 22, weight: 900, mono: true, color: '#ff9fcc', spacing: 2 });
   }
   label(ctx, `FINAL SCORE ${paddedScore(game.score)}`, 480, 318,
     { size: 35, weight: 900, mono: true, color: ink });
@@ -123,7 +123,11 @@ export function drawHud(ctx, game) {
     line(ctx, '#d4945e', 2, 480 - half, 87, 480 + half, 87);
   }
 
-  label(ctx, 'WASD move · Mouse aim+shoot · Space dash', 480, 580, { size: 13, color: dim });
+  // On the game-over screen the panel's restart prompt is the one instruction
+  // that matters; the generic controls hint steps aside so they never compete.
+  if (game.mode !== 'gameover') {
+    label(ctx, 'WASD move · Mouse aim+shoot · Space dash', 480, 580, { size: 13, color: dim });
+  }
   if (game.mode !== 'title' && game.mode !== 'gameover') {
     const rest = game.player.dashReady;
     label(ctx, rest ? 'DASH' : 'DASH READY', 44, 580,
