@@ -34,8 +34,9 @@ function startDash(player, mx, my) {
 function fireBullet(game, player) {
   const dx = Math.cos(player.angle);
   const dy = Math.sin(player.angle);
-  const x = player.x + dx * 19;
-  const y = player.y + dy * 19;
+  // Spawn clear of the key-dart's nose (hull tip at 24 px, scaled in render).
+  const x = player.x + dx * 29;
+  const y = player.y + dy * 29;
   game.bullets.push({ x, y, px: x, py: y, vx: dx * BULLET_SPEED, vy: dy * BULLET_SPEED, life: .95 });
   player.fireDelay = FIRE_INTERVAL;
   sound('shoot');

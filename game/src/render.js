@@ -91,17 +91,29 @@ function buildBackdrop() {
   return layer;
 }
 
-// The central seal: two dial rings plus the conduit spokes that run from the
-// dial out to the six frame gates — the vault's floor machinery.
+// The central seal is a vault door, drawn at contact-sheet scale: three
+// concentric dial rings in worn amber, twelve bolt ticks around the rim, a
+// keyhole at the hub, and amber conduit spokes running out to the six frame
+// gates. Amber-on-plum machinery is the arena's identity — it is what makes
+// the floor read as a vault instead of a generic neon grid.
 function paintSeal(ctx) {
-  ring(ctx, 480, 326, 122, '#3a2354', 1);
+  ring(ctx, 480, 326, 150, '#6e5222', 2);
+  ring(ctx, 480, 326, 122, '#4d3a17', 1.5);
   ctx.setLineDash([3, 8]);
-  ring(ctx, 480, 326, 136, '#3a2354', 1);
+  ring(ctx, 480, 326, 136, '#57401c', 1);
   ctx.setLineDash([]);
+  for (let i = 0; i < 12; i++) {
+    const a = i * Math.PI / 6;
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    line(ctx, '#8a6a2a', 2.5, 480 + c * 140, 326 + s * 140, 480 + c * 148, 326 + s * 148);
+  }
+  ring(ctx, 480, 318, 11, '#8a6a2a', 2);
+  shape(ctx, [[474, 324], [486, 324], [490, 344], [470, 344]], null, '#8a6a2a', 2);
   const spokes = [[218, 105], [740, 105], [218, 546], [740, 546], [44, 326], [916, 326]];
   for (const [gx, gy] of spokes) {
-    line(ctx, '#2c1c47', 3, 480, 326, gx, gy);
-    line(ctx, '#3d2760', 1, 480, 326, gx, gy);
+    line(ctx, '#3d2c12', 3, 480, 326, gx, gy);
+    line(ctx, '#57401c', 1, 480, 326, gx, gy);
   }
 }
 
@@ -109,11 +121,30 @@ function paintSeal(ctx) {
 // the ruler ticks around the arena edge.
 function paintFrame(ctx) {
   ctx.save();
-  ctx.font = '800 16px system-ui, sans-serif';
+  ctx.font = '800 18px system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.letterSpacing = '7px';
-  ctx.fillStyle = '#a58ae02e';
+  ctx.fillStyle = '#d8b25c30';
   ctx.fillText('NEON DRIFT VAULT', 480, 524);
+  ctx.restore();
+  // Vault arcs in each arena corner, echoing the door dial — clipped to the
+  // arena interior so they never bleed into the HUD margins.
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(arena.left, arena.top, arena.right - arena.left, arena.bottom - arena.top);
+  ctx.clip();
+  for (const [cx, cy] of [[44, 105], [916, 105], [916, 546], [44, 546]]) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, 54, 0, Math.PI * 2);
+    ctx.strokeStyle = '#4d3a17';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx, cy, 45, 0, Math.PI * 2);
+    ctx.strokeStyle = '#3d2c12';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
   ctx.restore();
   for (const x of [480 - 122, 480 + 122]) line(ctx, '#654185', 1, x - 7, 326, x + 7, 326);
   ctx.strokeStyle = '#402858';
@@ -159,14 +190,26 @@ function drawGates(ctx, game) {
 }
 
 // The player's skiff silhouette; also reused by the HUD for lives icons.
+// The skiff is a vault key, not an arrowhead: a long hexagonal dart with a
+// forked tail and the key's ring punched through the hull near the stern.
+// The fork + ring silhouette is the game's signature shape — it reads
+// instantly at thumbnail size and belongs to no other arena shooter.
+const SKIFF_HULL = [
+  [24, 0], [6, 6], [-8, 15], [-4, 5], [-18, 9], [-12, 0],
+  [-18, -9], [-4, -5], [-8, -15], [6, -6],
+];
+
 export function drawShip(ctx, x, y, angle, scale = 1, color = '#65ffe6', filled = true) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(angle);
   ctx.scale(scale, scale);
-  shape(ctx, [[20, 0], [-12, 14], [-7, 4], [-14, 0], [-7, -4], [-12, -14]],
-    filled ? '#124c60' : '#131025', color, 2);
-  if (filled) shape(ctx, [[12, 0], [-4, 3], [-2, 0], [-4, -3]], '#edfffd', null);
+  shape(ctx, SKIFF_HULL, filled ? '#124c60' : '#131025', color, 2);
+  if (filled) {
+    shape(ctx, [[15, 0], [5, 2.6], [7, 0], [5, -2.6]], '#edfffd', null);
+    // The key ring sits fully inside the hull, clear of the stern notch.
+    ring(ctx, -7.5, 0, 2.7, '#edfffd', 1.5);
+  }
   ctx.restore();
 }
 
@@ -337,7 +380,7 @@ export function drawArena(ctx, game) {
   } else if (game.mode !== 'gameover') {
     if (player.invulnerable > 0) {
       ctx.globalAlpha = .68 + .32 * Math.sin(time * 23);
-      ring(ctx, player.x, player.y, 22, '#7ffce9', 2.4);
+      ring(ctx, player.x, player.y, 27, '#7ffce9', 2.4);
       ctx.globalAlpha = 1;
     }
     ctx.shadowColor = '#2deaff';
